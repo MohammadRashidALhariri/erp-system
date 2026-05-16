@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% block title %}العملاء{% endblock %}
+{% block page_title %}👥 قاعدة بيانات العملاء{% endblock %}
+{% block topbar_actions %}
+<button class="btn btn-accent" onclick="openModal('addCustModal')">+ إضافة عميل</button>
+{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="table-wrap">
+    <table>
+      <thead><tr>
+        <th>#</th><th>الاسم</th><th>الهاتف</th><th>المدينة</th>
+        <th>إجمالي المشتريات</th><th>عدد الفواتير</th>
+        <th>أول زيارة</th><th>آخر زيارة</th><th>الحالة</th><th>إجراءات</th>
+      </tr></thead>
+      <tbody>
+      {% for c in customers %}
+      {% set days_absent = (today|string|int - c.last_visit|replace('-','')|int) if c.last_visit else 9999 %}
+      <tr>
+        <td style="color:var(--muted)">{{ loop.index }}</td>
+        <td style="font-weight:700">{{ c.name }}</td>
+        <td style="font-size:13px">{{ c.phone or '—' }}</td>
+        <td style="font-size:13px">{{ c.city or '—' }}</td>
+        <td style="font-weight:700;color:var(--green)">${{ "%.2f"|format(c.total_purchases) }}</td>
+        <td style="text-align:center">{{ c.invoice_count }}</td>
+        <td style="font-size:12px;color:var(--muted)">{{ c.first_visit or '—' }}</td>
+        <td style="font-size:12px">{{ c.last_visit or '—' }}</td>
+        <td>
+          {% if not c.last_visit %}
+            <span class="chip chip-gray">جديد</span>
+          {% else %}
+            <span class="chip chip-green cust-status" data-last="{{ c.last_visit }}" data-today="{{ today }}">
+              🟢 نشط
+            </span>
+          {% endif %}
+        </td>
+        <td><button class="btn btn-danger btn-sm btn-icon" onclick="delCust({{ c.id }})">🗑️</button></td>
+      </tr>
+      {% else %}
+      <tr><td colspan="10" style="text-align:center;padding:28px;color:var(--muted)">لا يوجد عملاء مسجّلون</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="modal-overlay" id="addCustModal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">➕ إضافة عميل جديد</span>
+      <button class="modal-close" onclick="closeModal('addCustModal')">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid form-grid-2">
+        <div class="form-group" style="grid-column:1/-1">
+          <label>اسم العميل *</label>
+          <input id="c_name" class="form-control" placeholder="الاسم الكامل">
+        </div>
+        <div class="form-group">
+          <label>رقم الهاتف</label>
+          <input id="c_phone" class="form-control" placeholder="0912345678">
+        </div>
+        <div class="form-group">
+          <label>المدينة / المنطقة</label>
+          <input id="c_city" class="form-control" placeholder="المدينة">
+        </div>
+        <div class="form-group">
+          <label>تاريخ أول زيارة</label>
+          <input id="c_date" type="date" class="form-control">
+        </div>
+        <div class="form-group">
+          <label>ملاحظات</label>
+          <input id="c_notes" class="form-control" placeholder="اختياري">
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('addCustModal')">إلغاء</button>
+      <button class="btn btn-accent" onclick="saveCust()">💾 حفظ</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+document.getElementById('c_date').value = new Date().toISOString().slice(0,10);
+
+// Update status badges based on real dates
+document.querySelectorAll('.cust-status').forEach(el=>{
+  const last = new Date(el.dataset.last);
+  const today = new Date(el.dataset.today);
+  const diff = Math.floor((today-last)/(1000*60*60*24));
+  if(diff > 90){
+    el.textContent='🔴 غائب +90 يوم';
+    el.className='chip chip-red';
+  } else if(diff > 30){
+    el.textContent='🟠 غائب +30 يوم';
+    el.className='chip chip-orange';
+  } else {
+    el.textContent='🟢 نشط';
+    el.className='chip chip-green';
+  }
+});
+
+async function saveCust(){
+  const d={
+    name:document.getElementById('c_name').value.trim(),
+    phone:document.getElementById('c_phone').value,
+    city:document.getElementById('c_city').value,
+    first_visit:document.getElementById('c_date').value,
+    notes:document.getElementById('c_notes').value
+  };
+  if(!d.name){toast('الاسم مطلوب','warn');return;}
+  const res=await api('/api/customers','POST',d);
+  if(res.ok){toast('✅ تم الإضافة');closeModal('addCustModal');location.reload();}
+  else toast('❌ خطأ','error');
+}
+async function delCust(id){
+  if(!confirm('حذف هذا العميل؟'))return;
+  await api('/api/customers/'+id,'DELETE');
+  toast('تم الحذف'); location.reload();
+}
+</script>
+{% endblock %}

@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}سجل العمليات{% endblock %}
+{% block page_title %}🕵️ سجل العمليات{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="card-header">
+    <span class="card-title">آخر 300 عملية</span>
+    <input id="searchBox" class="form-control" placeholder="🔍 بحث..." style="width:220px;padding:7px 12px" oninput="filterTable()">
+  </div>
+  <div class="table-wrap">
+    <table id="auditTable">
+      <thead><tr>
+        <th>التاريخ والوقت</th><th>المستخدم</th><th>العملية</th><th>التفاصيل</th><th>IP</th>
+      </tr></thead>
+      <tbody>
+      {% for log in logs %}
+      <tr>
+        <td style="font-size:12px;color:var(--muted);white-space:nowrap">{{ log.ts }}</td>
+        <td style="font-weight:700;color:var(--navy)">{{ log.username }}</td>
+        <td>
+          {% set act = log.action %}
+          {% if 'دخول' in act %}<span style="color:var(--green);font-weight:700">{{ act }}</span>
+          {% elif 'خروج' in act %}<span style="color:var(--muted)">{{ act }}</span>
+          {% elif 'حذف' in act %}<span style="color:var(--red);font-weight:700">{{ act }}</span>
+          {% elif 'فاشلة' in act %}<span style="color:var(--orange);font-weight:700">{{ act }}</span>
+          {% elif 'فاتورة' in act %}<span style="color:var(--blue);font-weight:700">{{ act }}</span>
+          {% elif 'إرجاع' in act %}<span style="color:var(--accent);font-weight:700">{{ act }}</span>
+          {% else %}<span>{{ act }}</span>{% endif %}
+        </td>
+        <td style="font-size:13px;color:var(--muted)">{{ log.detail or '—' }}</td>
+        <td style="font-size:11px;color:var(--muted)">{{ log.ip }}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+function filterTable(){
+  const q = document.getElementById('searchBox').value.toLowerCase();
+  document.querySelectorAll('#auditTable tbody tr').forEach(tr=>{
+    tr.style.display = tr.textContent.toLowerCase().includes(q) ? '' : 'none';
+  });
+}
+</script>
+{% endblock %}

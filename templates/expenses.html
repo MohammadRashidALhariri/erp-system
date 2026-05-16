@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+{% block title %}المصاريف{% endblock %}
+{% block page_title %}💸 المصاريف{% endblock %}
+{% block topbar_actions %}
+<button class="btn btn-accent" onclick="openModal('addExpModal')">+ إضافة مصروف</button>
+{% endblock %}
+{% block content %}
+<div class="stats-grid" style="margin-bottom:20px">
+  <div class="stat-card" style="--accent-color:#b52a2a">
+    <div class="stat-icon">💸</div>
+    <div class="stat-value">${{ "%.0f"|format(total) }}</div>
+    <div class="stat-label">إجمالي المصاريف</div>
+  </div>
+  {% for cat in by_cat %}
+  <div class="stat-card" style="--accent-color:#c8922a">
+    <div class="stat-icon">📂</div>
+    <div class="stat-value" style="font-size:18px">${{ "%.0f"|format(cat.total) }}</div>
+    <div class="stat-label">{{ cat.category }}</div>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="card">
+  <div class="table-wrap">
+    <table>
+      <thead><tr>
+        <th>التاريخ</th><th>الوصف</th><th>الفئة</th>
+        <th>المبلغ</th><th>العملة</th><th>بالدولار</th><th>إجراءات</th>
+      </tr></thead>
+      <tbody>
+      {% for e in expenses %}
+      <tr>
+        <td style="font-size:12px;color:var(--muted)">{{ e.date }}</td>
+        <td style="font-weight:600">{{ e.description }}</td>
+        <td><span class="chip chip-blue">{{ e.category }}</span></td>
+        <td>{{ e.amount }}</td>
+        <td style="font-size:12px">{{ e.currency }}</td>
+        <td style="font-weight:700;color:var(--red)">${{ "%.2f"|format(e.amount_usd) }}</td>
+        <td><button class="btn btn-danger btn-sm btn-icon" onclick="delExp({{ e.id }})">🗑️</button></td>
+      </tr>
+      {% else %}
+      <tr><td colspan="7" style="text-align:center;padding:28px;color:var(--muted)">لا توجد مصاريف مسجّلة</td></tr>
+      {% endfor %}
+      </tbody>
+      <tfoot>
+        <tr class="tfoot"><td colspan="5" style="text-align:left">الإجمالي الكلي بالدولار:</td>
+        <td style="color:var(--red)">${{ "%.2f"|format(total) }}</td><td></td></tr>
+      </tfoot>
+    </table>
+  </div>
+</div>
+
+<div class="modal-overlay" id="addExpModal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">➕ تسجيل مصروف جديد</span>
+      <button class="modal-close" onclick="closeModal('addExpModal')">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid form-grid-2">
+        <div class="form-group">
+          <label>التاريخ *</label>
+          <input id="e_date" type="date" class="form-control">
+        </div>
+        <div class="form-group">
+          <label>الفئة *</label>
+          <select id="e_cat" class="form-control">
+            <option>شراء وشحن</option><option>تخليص جمركي</option>
+            <option>نقل داخلي</option><option>إيجارات</option>
+            <option>رواتب وأجور</option><option>كهرباء ومياه</option>
+            <option>تراخيص وحكومة</option><option>تشغيلية</option><option>أخرى</option>
+          </select>
+        </div>
+        <div class="form-group" style="grid-column:1/-1">
+          <label>الوصف *</label>
+          <input id="e_desc" class="form-control" placeholder="وصف المصروف">
+        </div>
+        <div class="form-group">
+          <label>المبلغ *</label>
+          <input id="e_amt" type="number" min="0" step="0.01" class="form-control" placeholder="0.00">
+        </div>
+        <div class="form-group">
+          <label>العملة</label>
+          <select id="e_curr" class="form-control">
+            <option>دولار</option><option>يوان صيني</option>
+            <option>ليرة سورية</option><option>دينار أردني</option><option>ريال سعودي</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>سعر الصرف (مقابل الدولار)</label>
+          <input id="e_rate" type="number" min="0" step="0.001" class="form-control" value="1" placeholder="1">
+        </div>
+        <div class="form-group">
+          <label>ملاحظات</label>
+          <input id="e_notes" class="form-control" placeholder="اختياري">
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('addExpModal')">إلغاء</button>
+      <button class="btn btn-accent" onclick="saveExp()">💾 حفظ</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+document.getElementById('e_date').value = new Date().toISOString().slice(0,10);
+async function saveExp(){
+  const d={
+    date:document.getElementById('e_date').value,
+    description:document.getElementById('e_desc').value.trim(),
+    category:document.getElementById('e_cat').value,
+    currency:document.getElementById('e_curr').value,
+    amount:document.getElementById('e_amt').value||0,
+    exchange_rate:document.getElementById('e_rate').value||1,
+    notes:document.getElementById('e_notes').value
+  };
+  if(!d.date||!d.description||!d.amount){toast('البيانات المطلوبة ناقصة','warn');return;}
+  const res=await api('/api/expenses','POST',d);
+  if(res.ok){toast('✅ تم التسجيل');closeModal('addExpModal');location.reload();}
+  else toast('❌ خطأ','error');
+}
+async function delExp(id){
+  if(!confirm('حذف هذا المصروف؟'))return;
+  await api('/api/expenses/'+id,'DELETE');
+  toast('تم الحذف'); location.reload();
+}
+</script>
+{% endblock %}

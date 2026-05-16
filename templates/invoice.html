@@ -1,0 +1,369 @@
+{% extends "base.html" %}
+{% block title %}إصدار فاتورة{% endblock %}
+{% block page_title %}🧾 إصدار فاتورة جديدة{% endblock %}
+{% block extra_css %}
+<style>
+.invoice-grid{display:grid;grid-template-columns:1fr 380px;gap:20px;align-items:start}
+.barcode-input{font-size:18px;font-weight:700;letter-spacing:2px;background:#fffbf0;border-color:var(--accent)}
+.item-row td{padding:9px 12px;vertical-align:middle}
+.qty-ctrl{display:flex;align-items:center;gap:6px}
+.qty-ctrl button{width:28px;height:28px;border-radius:6px;border:1.5px solid var(--border);background:#fff;cursor:pointer;font-size:16px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.qty-ctrl button:hover{background:var(--bg)}
+.qty-ctrl input{width:52px;text-align:center;padding:5px;border:1.5px solid var(--border);border-radius:7px;font-family:var(--font);font-size:14px;font-weight:700}
+.total-box{background:var(--navy);border-radius:14px;padding:20px;color:#fff}
+.total-line{display:flex;justify-content:space-between;align-items:center;padding:7px 0;font-size:14px}
+.total-line.big{font-size:20px;font-weight:900;border-top:1px solid rgba(255,255,255,.15);padding-top:14px;margin-top:4px}
+.total-line .lbl{color:rgba(255,255,255,.7)}
+.total-line .val{font-weight:700}
+/* Modal */
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:1000;align-items:center;justify-content:center}
+.modal-overlay.open{display:flex}
+.modal-box{background:#fff;border-radius:18px;padding:28px;max-width:600px;width:95%;max-height:90vh;overflow-y:auto;direction:rtl}
+.modal-title{font-size:20px;font-weight:900;color:var(--navy);margin-bottom:18px;display:flex;align-items:center;gap:8px}
+.review-table{width:100%;border-collapse:collapse;font-size:13.5px;margin-bottom:16px}
+.review-table thead th{background:#0f1f3d;color:#fff;padding:9px 12px;font-weight:700}
+.review-table tbody td{padding:9px 12px;border-bottom:1px solid #eee}
+.review-table tbody tr:last-child td{border-bottom:none}
+.review-summary{background:#f0f4ff;border-radius:10px;padding:14px;margin-bottom:18px}
+.review-row{display:flex;justify-content:space-between;padding:5px 0;font-size:14px}
+.review-row.final{font-size:17px;font-weight:900;color:var(--navy);border-top:2px solid var(--navy);margin-top:6px;padding-top:10px}
+.modal-actions{display:flex;gap:10px;justify-content:flex-end}
+@media(max-width:900px){.invoice-grid{grid-template-columns:1fr}}
+</style>
+{% endblock %}
+{% block topbar_actions %}
+<a href="/invoices" class="btn btn-ghost btn-sm">📋 سجل الفواتير</a>
+{% endblock %}
+{% block content %}
+
+<!-- Review Modal -->
+<div class="modal-overlay" id="reviewModal">
+  <div class="modal-box">
+    <div class="modal-title">🔍 مراجعة الفاتورة قبل الاعتماد</div>
+    <div id="reviewContent"></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeReview()">✏️ تعديل</button>
+      <button class="btn btn-success" onclick="confirmSave()" style="min-width:140px">✅ اعتماد وحفظ</button>
+    </div>
+  </div>
+</div>
+
+<div class="invoice-grid">
+
+  <!-- Right: Items table -->
+  <div>
+    <div class="card" style="margin-bottom:16px">
+      <div class="card-body" style="display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap">
+        <div class="form-group" style="flex:1;min-width:180px">
+          <label>📟 امسح الباركود أو اكتبه</label>
+          <input id="barcodeIn" class="form-control barcode-input" placeholder="000000000"
+                 autocomplete="off" autofocus>
+        </div>
+        <div class="form-group" style="flex:1;min-width:180px">
+          <label>👤 اسم العميل (اختياري)</label>
+          <input id="custInput" class="form-control" placeholder="بحث عن عميل..." list="custList" autocomplete="off">
+          <datalist id="custList"></datalist>
+        </div>
+        <div class="form-group">
+          <label>رقم الفاتورة</label>
+          <input id="invNum" class="form-control" value="{{ inv_number }}" style="width:130px;font-weight:700">
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">أصناف الفاتورة</span>
+        <span id="itemCount" style="font-size:13px;color:var(--muted)">0 صنف</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr>
+            <th>#</th><th>الباركود</th><th>اسم الصنف</th>
+            <th>الكمية</th><th>سعر الوحدة</th><th>الإجمالي</th><th></th>
+          </tr></thead>
+          <tbody id="itemsTbody">
+            <tr id="emptyRow">
+              <td colspan="7" style="text-align:center;padding:32px;color:var(--muted)">
+                امسح أو أدخل باركود لإضافة صنف
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Left: Summary & actions -->
+  <div style="position:sticky;top:80px">
+    <div class="card" style="margin-bottom:14px">
+      <div class="card-body">
+
+        <!-- Currency selector -->
+        <div class="form-group" style="margin-bottom:12px">
+          <label>💱 عملة الفاتورة</label>
+          <select id="currencySelect" class="form-control" onchange="calcTotals()">
+            <option value="$" {% if currency=='$' %}selected{% endif %}>$ دولار</option>
+            <option value="د.أ" {% if currency=='د.أ' %}selected{% endif %}>د.أ دينار أردني</option>
+            <option value="ر.س" {% if currency=='ر.س' %}selected{% endif %}>ر.س ريال سعودي</option>
+            <option value="د.ع" {% if currency=='د.ع' %}selected{% endif %}>د.ع دينار عراقي</option>
+            <option value="ر.ق" {% if currency=='ر.ق' %}selected{% endif %}>ر.ق ريال قطري</option>
+            <option value="د.ك" {% if currency=='د.ك' %}selected{% endif %}>د.ك دينار كويتي</option>
+            <option value="د.إ" {% if currency=='د.إ' %}selected{% endif %}>د.إ درهم إماراتي</option>
+            <option value="ل.ل" {% if currency=='ل.ل' %}selected{% endif %}>ل.ل ليرة لبنانية</option>
+          </select>
+        </div>
+
+        <div class="form-group" style="margin-bottom:12px">
+          <label>سبب الخصم</label>
+          <select id="discReason" class="form-control" onchange="onReasonChange()">
+            <option>بدون خصم</option>
+            <option>خصم تنافسي</option>
+            <option>خصم عميل دائم</option>
+            <option>خصم تلف/عيب</option>
+            <option>خصم تصفية</option>
+            <option>خصم بمناسبة عيد</option>
+            <option>خصم كمية</option>
+          </select>
+        </div>
+        <!-- Hidden when بدون خصم -->
+        <div class="form-group" id="discPctGroup" style="display:none">
+          <label>نسبة الخصم %</label>
+          <input id="discPct" type="number" min="0" max="100" value="0" class="form-control"
+                 oninput="calcTotals()" placeholder="0">
+        </div>
+      </div>
+    </div>
+
+    <div class="total-box">
+      <div class="total-line">
+        <span class="lbl">المجموع الفرعي</span>
+        <span class="val" id="subtotalVal">0.00</span>
+      </div>
+      <div class="total-line" id="discountLine" style="display:none">
+        <span class="lbl">الخصم</span>
+        <span class="val" id="discountVal" style="color:#fbbf24">0.00</span>
+      </div>
+      <div class="total-line big">
+        <span>الإجمالي النهائي</span>
+        <span id="totalVal">0.00</span>
+      </div>
+    </div>
+
+    <button class="btn btn-accent" style="width:100%;margin-top:12px;padding:14px;font-size:16px" onclick="openReview()">
+      🔍 مراجعة واعتماد الفاتورة
+    </button>
+    <button class="btn btn-ghost" style="width:100%;margin-top:8px" onclick="clearInvoice()">
+      🗑️ مسح الفاتورة
+    </button>
+  </div>
+
+</div>
+
+{% endblock %}
+{% block extra_js %}
+<script>
+let items = [];
+let pendingPayload = null;
+
+// Customer autocomplete
+const custIn = document.getElementById('custInput');
+custIn.addEventListener('input', async()=>{
+  if(custIn.value.length < 2) return;
+  const res = await fetch('/api/customers/search?q='+encodeURIComponent(custIn.value));
+  const names = await res.json();
+  const dl = document.getElementById('custList');
+  dl.innerHTML = names.map(n=>`<option value="${n}">`).join('');
+});
+
+// Barcode scanner
+const bIn = document.getElementById('barcodeIn');
+bIn.addEventListener('keydown', async(e)=>{
+  if(e.key === 'Enter' || e.key === 'Tab'){
+    e.preventDefault();
+    const bc = bIn.value.trim();
+    if(!bc) return;
+    await addItem(bc);
+    bIn.value = '';
+    bIn.focus();
+  }
+});
+
+async function addItem(barcode){
+  const res = await fetch('/api/barcode/'+encodeURIComponent(barcode));
+  if(!res.ok){ toast('❌ الباركود غير موجود في المخزن: '+barcode,'error'); return; }
+  const p = await res.json();
+  if(p.qty_remaining <= 0){ toast('⚠️ الصنف نفد من المخزن!','warn'); return; }
+  const existing = items.find(i=>i.barcode===barcode);
+  if(existing){
+    if(existing.qty >= p.qty_remaining){ toast('⚠️ لا توجد كمية كافية في المخزن','warn'); return; }
+    existing.qty++;
+  } else {
+    items.push({barcode:p.barcode, name:p.name, qty:1, unit_price:p.sell_price, max:p.qty_remaining});
+  }
+  renderItems();
+  toast('✅ تمت إضافة: '+p.name);
+}
+
+function renderItems(){
+  const tbody = document.getElementById('itemsTbody');
+  if(!items.length){
+    tbody.innerHTML='<tr id="emptyRow"><td colspan="7" style="text-align:center;padding:32px;color:var(--muted)">امسح أو أدخل باركود لإضافة صنف</td></tr>';
+    document.getElementById('itemCount').textContent='0 صنف';
+    calcTotals(); return;
+  }
+  const cur = getCurrency();
+  tbody.innerHTML = items.map((it,i)=>`
+    <tr class="item-row">
+      <td style="color:var(--muted)">${i+1}</td>
+      <td style="font-size:12px;color:var(--muted)">${it.barcode}</td>
+      <td style="font-weight:600">${it.name}</td>
+      <td>
+        <div class="qty-ctrl">
+          <button onclick="changeQty(${i},-1)">−</button>
+          <input type="number" value="${it.qty}" min="1" max="${it.max}"
+                 onchange="setQty(${i},this.value)" style="width:52px;text-align:center">
+          <button onclick="changeQty(${i},1)">+</button>
+        </div>
+      </td>
+      <td>
+        <input type="number" value="${it.unit_price}" min="0" step="0.01"
+               onchange="setPrice(${i},this.value)"
+               style="width:90px;text-align:center;padding:5px 8px;border:1.5px solid var(--border);border-radius:7px;font-family:var(--font)">
+      </td>
+      <td style="font-weight:700;color:var(--green)">${cur}${(it.qty*it.unit_price).toFixed(2)}</td>
+      <td><button class="btn btn-danger btn-icon btn-sm" onclick="removeItem(${i})">🗑️</button></td>
+    </tr>`).join('');
+  document.getElementById('itemCount').textContent=items.length+' صنف';
+  calcTotals();
+}
+
+function getCurrency(){
+  return document.getElementById('currencySelect').value;
+}
+
+function changeQty(i,delta){
+  items[i].qty = Math.max(1, Math.min(items[i].max, items[i].qty+delta));
+  renderItems();
+}
+function setQty(i,v){ items[i].qty=Math.max(1,Math.min(items[i].max,parseInt(v)||1)); renderItems(); }
+function setPrice(i,v){ items[i].unit_price=parseFloat(v)||0; renderItems(); }
+function removeItem(i){ items.splice(i,1); renderItems(); }
+
+function onReasonChange(){
+  const reason = document.getElementById('discReason').value;
+  const grp = document.getElementById('discPctGroup');
+  if(reason === 'بدون خصم'){
+    grp.style.display = 'none';
+    document.getElementById('discPct').value = '0';
+  } else {
+    grp.style.display = 'block';
+  }
+  calcTotals();
+}
+
+function calcTotals(){
+  const cur = getCurrency();
+  const sub = items.reduce((s,it)=>s+it.qty*it.unit_price,0);
+  const reason = document.getElementById('discReason').value;
+  const pct = reason === 'بدون خصم' ? 0 : (parseFloat(document.getElementById('discPct').value)||0)/100;
+  const disc = sub*pct;
+  const total = sub-disc;
+  document.getElementById('subtotalVal').textContent=cur+sub.toFixed(2);
+  document.getElementById('discountVal').textContent=cur+disc.toFixed(2);
+  document.getElementById('totalVal').textContent=cur+total.toFixed(2);
+  // show/hide discount line
+  document.getElementById('discountLine').style.display = disc > 0 ? 'flex' : 'none';
+}
+
+// ── Review Modal ──────────────────────────────────────────────────────────────
+function openReview(){
+  if(!items.length){ toast('أضف أصناف للفاتورة أولاً','warn'); return; }
+  const cur = getCurrency();
+  const sub = items.reduce((s,it)=>s+it.qty*it.unit_price,0);
+  const reason = document.getElementById('discReason').value;
+  const pct = reason === 'بدون خصم' ? 0 : (parseFloat(document.getElementById('discPct').value)||0)/100;
+  const disc = sub*pct;
+  const total = sub-disc;
+  const cust = document.getElementById('custInput').value.trim() || 'عميل نقدي';
+  const invNum = document.getElementById('invNum').value;
+
+  let html = `
+    <div style="margin-bottom:14px;font-size:14px">
+      <span style="color:var(--muted)">رقم الفاتورة:</span> <strong>${invNum}</strong>
+      &nbsp;&nbsp;|&nbsp;&nbsp;
+      <span style="color:var(--muted)">العميل:</span> <strong>${cust}</strong>
+      &nbsp;&nbsp;|&nbsp;&nbsp;
+      <span style="color:var(--muted)">العملة:</span> <strong>${cur}</strong>
+    </div>
+    <table class="review-table">
+      <thead><tr><th>#</th><th>الصنف</th><th>الكمية</th><th>سعر الوحدة</th><th>الإجمالي</th></tr></thead>
+      <tbody>
+        ${items.map((it,i)=>`
+          <tr>
+            <td style="color:#888">${i+1}</td>
+            <td style="font-weight:600">${it.name}</td>
+            <td style="text-align:center;font-weight:700">${it.qty}</td>
+            <td style="text-align:center">${cur}${it.unit_price.toFixed(2)}</td>
+            <td style="text-align:center;font-weight:700;color:var(--green)">${cur}${(it.qty*it.unit_price).toFixed(2)}</td>
+          </tr>`).join('')}
+      </tbody>
+    </table>
+    <div class="review-summary">
+      <div class="review-row"><span>المجموع الفرعي</span><span>${cur}${sub.toFixed(2)}</span></div>`;
+  if(disc > 0){
+    html += `<div class="review-row"><span>الخصم (${(pct*100).toFixed(0)}% — ${reason})</span><span style="color:#c85a1a">- ${cur}${disc.toFixed(2)}</span></div>`;
+  }
+  html += `<div class="review-row final"><span>الإجمالي النهائي</span><span>${cur}${total.toFixed(2)}</span></div>
+    </div>`;
+
+  document.getElementById('reviewContent').innerHTML = html;
+
+  // Store payload
+  pendingPayload = {
+    invoice_number: invNum,
+    customer_name: document.getElementById('custInput').value.trim(),
+    discount_pct: pct,
+    discount_reason: reason,
+    currency: cur,
+    items: items.map(it=>({barcode:it.barcode,name:it.name,qty:it.qty,unit_price:it.unit_price}))
+  };
+
+  document.getElementById('reviewModal').classList.add('open');
+}
+
+function closeReview(){
+  document.getElementById('reviewModal').classList.remove('open');
+  pendingPayload = null;
+}
+
+// Close modal if clicking outside
+document.getElementById('reviewModal').addEventListener('click', function(e){
+  if(e.target === this) closeReview();
+});
+
+async function confirmSave(){
+  if(!pendingPayload) return;
+  const res = await api('/api/invoice','POST', pendingPayload);
+  closeReview();
+  if(res.ok){
+    toast('✅ تم حفظ الفاتورة '+res.invoice_number);
+    window.open('/invoice/print/'+res.invoice_id,'_blank');
+    setTimeout(()=>{ clearInvoice(); location.reload(); }, 800);
+  } else {
+    toast('❌ خطأ: '+(res.error||'فشل الحفظ'),'error');
+  }
+}
+
+function clearInvoice(){
+  if(items.length && !confirm('مسح الفاتورة الحالية؟')) return;
+  items=[];
+  document.getElementById('custInput').value='';
+  document.getElementById('discPct').value='0';
+  document.getElementById('discReason').value='بدون خصم';
+  document.getElementById('discPctGroup').style.display='none';
+  renderItems();
+  bIn.focus();
+}
+</script>
+{% endblock %}

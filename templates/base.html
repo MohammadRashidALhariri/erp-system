@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{% block title %}نظام ERP{% endblock %} — {{ company }}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;500;700;900&display=swap" rel="stylesheet">
+<style>
+:root {
+  --navy:    #0f1f3d;
+  --blue:    #1a3a6b;
+  --accent:  #c8922a;
+  --gold:    #e8b84b;
+  --green:   #1a7a4a;
+  --red:     #b52a2a;
+  --orange:  #c85a1a;
+  --bg:      #f0f2f7;
+  --card:    #ffffff;
+  --border:  #dde2ee;
+  --text:    #1a2035;
+  --muted:   #6b7899;
+  --sidebar: 240px;
+  --font:    'Tajawal', sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:100vh;display:flex}
+
+/* ── Sidebar ── */
+.sidebar{
+  width:var(--sidebar);min-width:var(--sidebar);background:var(--navy);
+  display:flex;flex-direction:column;position:fixed;right:0;top:0;bottom:0;
+  z-index:100;box-shadow:-4px 0 20px rgba(0,0,0,.3);
+  transition:transform .3s ease;
+}
+.sidebar-logo{
+  padding:22px 18px 16px;border-bottom:1px solid rgba(255,255,255,.08);
+}
+.sidebar-logo .co-name{
+  font-size:15px;font-weight:700;color:#fff;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.sidebar-logo .sys-name{
+  font-size:11px;color:var(--gold);margin-top:2px;
+}
+nav{flex:1;overflow-y:auto;padding:10px 0;}
+nav a{
+  display:flex;align-items:center;gap:10px;
+  padding:11px 18px;color:rgba(255,255,255,.7);
+  text-decoration:none;font-size:14px;font-weight:500;
+  transition:all .2s;border-right:3px solid transparent;
+}
+nav a:hover{background:rgba(255,255,255,.07);color:#fff}
+nav a.active{background:rgba(200,146,42,.15);color:var(--gold);border-right-color:var(--gold)}
+nav a .icon{font-size:18px;width:22px;text-align:center}
+.sidebar-footer{padding:14px 18px;border-top:1px solid rgba(255,255,255,.08);font-size:11px;color:rgba(255,255,255,.3)}
+
+/* ── Main ── */
+.main{margin-right:var(--sidebar);flex:1;display:flex;flex-direction:column;min-height:100vh}
+.topbar{
+  background:#fff;padding:14px 28px;display:flex;align-items:center;
+  justify-content:space-between;border-bottom:1px solid var(--border);
+  position:sticky;top:0;z-index:50;box-shadow:0 2px 8px rgba(0,0,0,.05);
+}
+.topbar-title{font-size:18px;font-weight:700;color:var(--navy)}
+.topbar-right{display:flex;align-items:center;gap:12px}
+.badge{display:inline-block;padding:3px 10px;border-radius:20px;font-size:12px;font-weight:600}
+.badge-danger{background:#fde;color:var(--red)}
+.badge-warn{background:#fef3e2;color:var(--orange)}
+.badge-success{background:#e4f5ec;color:var(--green)}
+.badge-info{background:#e8f0fe;color:var(--blue)}
+.content{padding:28px;flex:1}
+
+/* ── Cards ── */
+.card{background:var(--card);border-radius:14px;box-shadow:0 2px 12px rgba(0,0,0,.06);border:1px solid var(--border)}
+.card-header{padding:18px 22px 14px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.card-title{font-size:15px;font-weight:700;color:var(--navy)}
+.card-body{padding:20px 22px}
+
+/* ── Stats Grid ── */
+.stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:16px;margin-bottom:24px}
+.stat-card{
+  background:var(--card);border-radius:14px;padding:20px;
+  border:1px solid var(--border);position:relative;overflow:hidden;
+  box-shadow:0 2px 12px rgba(0,0,0,.06);
+}
+.stat-card::before{
+  content:'';position:absolute;top:0;right:0;width:4px;height:100%;
+  background:var(--accent-color,var(--accent));
+}
+.stat-icon{font-size:28px;margin-bottom:10px}
+.stat-value{font-size:26px;font-weight:900;color:var(--navy);line-height:1}
+.stat-label{font-size:12px;color:var(--muted);margin-top:5px;font-weight:500}
+
+/* ── Table ── */
+.table-wrap{overflow-x:auto;border-radius:12px}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+thead th{
+  background:var(--navy);color:#fff;padding:12px 14px;
+  font-weight:600;font-size:13px;white-space:nowrap;
+}
+thead th:first-child{border-radius:0 12px 0 0}
+thead th:last-child{border-radius:12px 0 0 0}
+tbody tr{border-bottom:1px solid var(--border);transition:background .15s}
+tbody tr:hover{background:#f8f9fd}
+tbody td{padding:11px 14px;vertical-align:middle}
+tbody tr:last-child{border-bottom:none}
+.tfoot td{background:#f8f9fd;font-weight:700;padding:12px 14px;border-top:2px solid var(--border)}
+
+/* ── Buttons ── */
+.btn{
+  display:inline-flex;align-items:center;gap:6px;
+  padding:9px 18px;border-radius:9px;font-family:var(--font);
+  font-size:13.5px;font-weight:600;cursor:pointer;
+  border:none;transition:all .2s;text-decoration:none;
+}
+.btn-primary{background:var(--navy);color:#fff}
+.btn-primary:hover{background:var(--blue);transform:translateY(-1px)}
+.btn-accent{background:var(--accent);color:#fff}
+.btn-accent:hover{background:#b07822;transform:translateY(-1px)}
+.btn-success{background:var(--green);color:#fff}
+.btn-success:hover{filter:brightness(1.1)}
+.btn-danger{background:var(--red);color:#fff}
+.btn-danger:hover{filter:brightness(1.1)}
+.btn-ghost{background:transparent;color:var(--navy);border:1.5px solid var(--border)}
+.btn-ghost:hover{background:var(--bg)}
+.btn-sm{padding:6px 12px;font-size:12px;border-radius:7px}
+.btn-icon{padding:8px;border-radius:8px;font-size:15px}
+
+/* ── Forms ── */
+.form-grid{display:grid;gap:14px}
+.form-grid-2{grid-template-columns:1fr 1fr}
+.form-grid-3{grid-template-columns:1fr 1fr 1fr}
+.form-group{display:flex;flex-direction:column;gap:6px}
+.form-group label{font-size:13px;font-weight:600;color:var(--navy)}
+.form-control{
+  padding:10px 13px;border:1.5px solid var(--border);border-radius:9px;
+  font-family:var(--font);font-size:14px;color:var(--text);
+  background:#fff;transition:border-color .2s;width:100%;
+}
+.form-control:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(200,146,42,.12)}
+select.form-control{cursor:pointer}
+
+/* ── Modal ── */
+.modal-overlay{
+  position:fixed;inset:0;background:rgba(10,20,40,.55);
+  z-index:200;display:flex;align-items:center;justify-content:center;
+  opacity:0;visibility:hidden;transition:all .25s;
+}
+.modal-overlay.open{opacity:1;visibility:visible}
+.modal{
+  background:#fff;border-radius:18px;width:min(560px,94vw);
+  max-height:90vh;overflow-y:auto;
+  transform:translateY(20px) scale(.97);transition:transform .25s;
+  box-shadow:0 20px 60px rgba(0,0,0,.25);
+}
+.modal-overlay.open .modal{transform:none}
+.modal-header{
+  padding:20px 24px 16px;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:#fff;z-index:1;
+}
+.modal-title{font-size:16px;font-weight:700;color:var(--navy)}
+.modal-close{background:none;border:none;font-size:20px;cursor:pointer;color:var(--muted);padding:4px 8px;border-radius:6px}
+.modal-close:hover{background:var(--bg)}
+.modal-body{padding:22px 24px}
+.modal-footer{padding:16px 24px;border-top:1px solid var(--border);display:flex;gap:10px;justify-content:flex-end}
+
+/* ── Toast ── */
+#toast{
+  position:fixed;bottom:28px;left:28px;z-index:999;
+  background:var(--navy);color:#fff;padding:13px 20px;
+  border-radius:12px;font-size:14px;font-weight:600;
+  box-shadow:0 8px 24px rgba(0,0,0,.25);
+  transform:translateY(100px);opacity:0;transition:all .35s;
+  max-width:320px;
+}
+#toast.show{transform:none;opacity:1}
+#toast.success{background:var(--green)}
+#toast.error{background:var(--red)}
+#toast.warn{background:var(--orange)}
+
+/* ── Search ── */
+.search-box{position:relative;flex:1;max-width:280px}
+.search-box input{padding-right:38px}
+.search-box::before{content:'🔍';position:absolute;right:12px;top:50%;transform:translateY(-50%);font-size:14px}
+
+/* ── Chips ── */
+.chip{
+  display:inline-block;padding:3px 11px;border-radius:20px;
+  font-size:12px;font-weight:600;
+}
+.chip-green{background:#e4f5ec;color:var(--green)}
+.chip-red{background:#fde;color:var(--red)}
+.chip-orange{background:#fef3e2;color:var(--orange)}
+.chip-blue{background:#e8f0fe;color:var(--blue)}
+.chip-gray{background:var(--bg);color:var(--muted)}
+
+/* ── Responsive ── */
+@media(max-width:768px){
+  :root{--sidebar:0px}
+  .sidebar{transform:translateX(100%)}
+  .sidebar.mobile-open{transform:none}
+  .main{margin-right:0}
+  .topbar{padding:12px 16px}
+  .content{padding:16px}
+  .form-grid-2,.form-grid-3{grid-template-columns:1fr}
+  .stats-grid{grid-template-columns:1fr 1fr}
+  .menu-btn{display:flex!important}
+}
+.menu-btn{
+  display:none;align-items:center;justify-content:center;
+  width:38px;height:38px;border-radius:9px;border:1.5px solid var(--border);
+  background:#fff;cursor:pointer;font-size:18px;
+}
+.overlay-bg{
+  display:none;position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:99;
+}
+.overlay-bg.show{display:block}
+</style>
+{% block extra_css %}{% endblock %}
+</head>
+<body>
+
+<div class="overlay-bg" id="overlayBg" onclick="closeSidebar()"></div>
+
+<aside class="sidebar" id="sidebar">
+  <div class="sidebar-logo">
+    <div class="co-name">{{ company }}</div>
+    <div class="sys-name">⚡ نظام ERP الإداري</div>
+  </div>
+  <nav>
+    <a href="/" class="{% if request.path=='/' %}active{% endif %}">
+      <span class="icon">📊</span> لوحة التحكم
+    </a>
+    <a href="/invoice" class="{% if '/invoice'==request.path %}active{% endif %}">
+      <span class="icon">🧾</span> إصدار فاتورة
+    </a>
+    <a href="/invoices" class="{% if '/invoices'==request.path %}active{% endif %}">
+      <span class="icon">📋</span> سجل الفواتير
+    </a>
+    <a href="/returns" class="{% if '/returns'==request.path %}active{% endif %}">
+      <span class="icon">↩️</span> المرتجعات
+    </a>
+    <a href="/users" class="{% if '/users'==request.path %}active{% endif %}">
+      <span class="icon">👤</span> المستخدمون
+    </a>
+    <a href="/audit" class="{% if '/audit'==request.path %}active{% endif %}">
+      <span class="icon">🗒️</span> سجل العمليات
+    </a>
+    <a href="/products" class="{% if '/products'==request.path %}active{% endif %}">
+      <span class="icon">📦</span> المخزن والأصناف
+    </a>
+    <a href="/expenses" class="{% if '/expenses'==request.path %}active{% endif %}">
+      <span class="icon">💸</span> المصاريف
+    </a>
+    <a href="/customers" class="{% if '/customers'==request.path %}active{% endif %}">
+      <span class="icon">👥</span> العملاء
+    </a>
+    <a href="/reports" class="{% if '/reports'==request.path %}active{% endif %}">
+      <span class="icon">📈</span> التقارير
+    </a>
+    <a href="/settings" class="{% if '/settings'==request.path %}active{% endif %}">
+      <span class="icon">⚙️</span> الإعدادات
+    </a>
+  </nav>
+  <div class="sidebar-footer">بدون إنترنت • سري 🔒</div>
+</aside>
+
+<main class="main">
+  <div class="topbar">
+    <div style="display:flex;align-items:center;gap:12px">
+      <button class="menu-btn" onclick="toggleSidebar()">☰</button>
+      <div class="topbar-title">{% block page_title %}{% endblock %}</div>
+    </div>
+    <div class="topbar-right">{% block topbar_actions %}{% endblock %}
+    <div style="display:flex;align-items:center;gap:8px;margin-right:auto">
+      <span style="font-size:13px;color:var(--muted)">
+        {% if session.role == 'مدير' %}👑{% else %}👤{% endif %}
+        <strong>{{ session.get('user', '') }}</strong>
+        <span style="font-size:11px;opacity:.7">({{ session.get('role','') }})</span>
+      </span>
+      <button class="btn btn-ghost btn-sm" onclick="openModal('changePwModal')" title="تغيير كلمة المرور">🔑</button>
+      <a href="/logout" class="btn btn-ghost btn-sm" style="color:var(--red)">خروج 🚪</a>
+    </div></div>
+  </div>
+  <div class="content">
+    {% block content %}{% endblock %}
+  </div>
+</main>
+
+<div id="toast"></div>
+
+<!-- Modal تغيير كلمة المرور الشخصية -->
+<div class="modal-overlay" id="changePwModal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">🔑 تغيير كلمة المرور</span>
+      <button class="modal-close" onclick="closeModal('changePwModal')">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-group">
+          <label>كلمة المرور الحالية</label>
+          <input id="cpOld" type="password" class="form-control" placeholder="أدخل كلمة المرور الحالية">
+        </div>
+        <div class="form-group">
+          <label>كلمة المرور الجديدة</label>
+          <input id="cpNew" type="password" class="form-control" placeholder="6 أحرف على الأقل">
+        </div>
+        <div class="form-group">
+          <label>تأكيد كلمة المرور الجديدة</label>
+          <input id="cpConfirm" type="password" class="form-control" placeholder="أعد كتابة كلمة المرور الجديدة">
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('changePwModal')">إلغاء</button>
+      <button class="btn btn-accent" onclick="doChangePw()">💾 حفظ</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── XSS Protection ──────────────────────────────────────────────────────────
+function esc(str){
+  const d = document.createElement('div');
+  d.appendChild(document.createTextNode(String(str||'')));
+  return d.innerHTML;
+}
+
+function toast(msg, type='success', dur=3000){
+  const t=document.getElementById('toast');
+  t.textContent=msg; t.className='show '+type;
+  setTimeout(()=>t.className='',dur);
+}
+function toggleSidebar(){
+  document.getElementById('sidebar').classList.toggle('mobile-open');
+  document.getElementById('overlayBg').classList.toggle('show');
+}
+function closeSidebar(){
+  document.getElementById('sidebar').classList.remove('mobile-open');
+  document.getElementById('overlayBg').classList.remove('show');
+}
+function openModal(id){document.getElementById(id).classList.add('open')}
+function closeModal(id){document.getElementById(id).classList.remove('open')}
+async function api(url,method='GET',body=null){
+  const opts={method,headers:{'Content-Type':'application/json'}};
+  if(body) opts.body=JSON.stringify(body);
+  const r=await fetch(url,opts);
+  return r.json();
+}
+function fmtMoney(n){return '$'+parseFloat(n||0).toLocaleString('ar-SA',{minimumFractionDigits:2,maximumFractionDigits:2})}
+function fmtNum(n){return parseInt(n||0).toLocaleString('ar-SA')}
+async function doChangePw(){
+  const oldPw = document.getElementById('cpOld').value;
+  const newPw = document.getElementById('cpNew').value;
+  const confirm = document.getElementById('cpConfirm').value;
+  if(!oldPw || !newPw){ toast('يرجى ملء جميع الحقول','warn'); return; }
+  if(newPw.length < 6){ toast('كلمة المرور الجديدة يجب أن تكون 6 أحرف على الأقل','warn'); return; }
+  if(newPw !== confirm){ toast('كلمتا المرور غير متطابقتين','warn'); return; }
+  const r = await api('/api/change-my-password','POST',{old_password:oldPw, new_password:newPw});
+  if(r.ok){
+    toast('✅ تم تغيير كلمة المرور بنجاح');
+    closeModal('changePwModal');
+    document.getElementById('cpOld').value='';
+    document.getElementById('cpNew').value='';
+    document.getElementById('cpConfirm').value='';
+  } else {
+    toast('❌ '+(r.error||'خطأ'),'error');
+  }
+}
+</script>
+{% block extra_js %}{% endblock %}
+</body>
+</html>

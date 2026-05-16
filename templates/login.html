@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>تسجيل الدخول — نظام ERP</title>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;600;700;900&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Tajawal',sans-serif;background:linear-gradient(135deg,#0f1f3d 0%,#1a3a6b 100%);min-height:100vh;display:flex;align-items:center;justify-content:center}
+.card{background:#fff;border-radius:20px;padding:44px 40px;width:100%;max-width:400px;box-shadow:0 24px 60px rgba(0,0,0,.35)}
+.logo{text-align:center;margin-bottom:32px}
+.logo .icon{font-size:52px;display:block;margin-bottom:10px}
+.logo h1{font-size:24px;font-weight:900;color:#0f1f3d}
+.logo p{font-size:13px;color:#6b7899;margin-top:4px}
+.form-group{margin-bottom:18px}
+label{display:block;font-size:13px;font-weight:700;color:#0f1f3d;margin-bottom:6px}
+input{width:100%;padding:12px 14px;border:2px solid #dde2ee;border-radius:10px;font-family:'Tajawal',sans-serif;font-size:15px;transition:.2s;outline:none}
+input:focus{border-color:#c8922a;box-shadow:0 0 0 3px rgba(200,146,42,.15)}
+.btn{width:100%;padding:13px;background:#0f1f3d;color:#fff;border:none;border-radius:10px;font-family:'Tajawal',sans-serif;font-size:16px;font-weight:700;cursor:pointer;transition:.2s;margin-top:8px}
+.btn:hover{background:#1a3a6b;transform:translateY(-1px)}
+.error{background:#fef2f2;border:1px solid #fca5a5;color:#991b1b;border-radius:8px;padding:10px 14px;font-size:13px;margin-bottom:16px;font-weight:600}
+.footer{text-align:center;margin-top:24px;font-size:12px;color:#9ca3af}
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="logo">
+    <span class="icon">🔐</span>
+    <h1>نظام ERP</h1>
+    <p>إدارة الأصول التجارية</p>
+  </div>
+  {% if error %}
+  <div class="error">⚠️ {{ error }}</div>
+  {% endif %}
+  <form method="POST">
+    <div class="form-group">
+      <label>اسم المستخدم</label>
+      <input type="text" name="username" placeholder="admin" autofocus autocomplete="username" required>
+    </div>
+    <div class="form-group">
+      <label>كلمة المرور</label>
+      <input type="password" name="password" placeholder="••••••••" autocomplete="current-password" required>
+    </div>
+    <button type="submit" class="btn">🔓 دخول</button>
+  </form>
+  <div class="footer">النظام محمي — يُسجّل جميع العمليات</div>
+</div>
+</body>
+</html>

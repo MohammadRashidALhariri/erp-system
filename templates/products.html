@@ -1,0 +1,204 @@
+{% extends "base.html" %}
+{% block title %}المنتجات{% endblock %}
+{% block page_title %}📦 المنتجات والمخزون{% endblock %}
+{% block extra_css %}
+<style>
+.cat-tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
+.cat-tab{padding:6px 14px;border-radius:20px;border:1.5px solid var(--border);background:#fff;cursor:pointer;font-family:var(--font);font-size:13px;font-weight:600;color:var(--text);text-decoration:none;transition:.15s}
+.cat-tab:hover,.cat-tab.active{background:var(--navy);color:#fff;border-color:var(--navy)}
+.badge-unit{background:#e8f0fe;color:#1a56db;border-radius:6px;padding:2px 8px;font-size:12px;font-weight:700}
+.badge-cat{background:#f0fdf4;color:#166534;border-radius:6px;padding:2px 8px;font-size:12px;font-weight:600}
+</style>
+{% endblock %}
+{% block topbar_actions %}
+<button class="btn btn-accent btn-sm" onclick="openModal('addModal')">➕ صنف جديد</button>
+{% endblock %}
+{% block content %}
+
+<!-- Category filter tabs -->
+<div class="cat-tabs">
+  <a href="/products" class="cat-tab {% if not cat_filter %}active{% endif %}">الكل</a>
+  {% for cat in existing_cats %}
+  <a href="/products?cat={{ cat }}" class="cat-tab {% if cat_filter==cat %}active{% endif %}">{{ cat }}</a>
+  {% endfor %}
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <span class="card-title">قائمة المنتجات</span>
+    <input id="searchBox" class="form-control" placeholder="🔍 بحث بالاسم أو الباركود..." style="width:240px;padding:7px 12px" oninput="filterTable()">
+  </div>
+  <div class="table-wrap">
+    <table id="prodTable">
+      <thead><tr>
+        <th>الباركود</th><th>الصنف</th><th>الفئة</th><th>الوحدة</th>
+        <th>سعر الشراء</th><th>سعر البيع</th><th>هامش%</th>
+        <th>المستلم</th><th>المباع</th><th>المتبقي</th><th>ملاحظة</th><th></th>
+      </tr></thead>
+      <tbody>
+      {% for p in products %}
+      {% set remaining = p.qty_received - p.qty_sold %}
+      <tr>
+        <td style="font-size:12px;color:var(--muted);font-weight:700">{{ p.barcode }}</td>
+        <td style="font-weight:600">{{ p.name }}</td>
+        <td><span class="badge-cat">{{ p.category or 'عام' }}</span></td>
+        <td><span class="badge-unit">{{ p.unit }}</span></td>
+        <td>${{ "%.2f"|format(p.buy_price) }}</td>
+        <td style="font-weight:700;color:var(--green)">${{ "%.2f"|format(p.sell_price) }}</td>
+        <td>{% if p.buy_price > 0 %}{{ "%.0f"|format((p.sell_price - p.buy_price - p.expenses_share) / p.buy_price * 100) }}%{% else %}—{% endif %}</td>
+        <td>{{ p.qty_received }}</td>
+        <td>{{ p.qty_sold }}</td>
+        <td>
+          {% if remaining <= 0 %}
+            <span style="color:var(--red);font-weight:700">نفد!</span>
+          {% elif remaining < 5 %}
+            <span style="color:var(--orange);font-weight:700">{{ remaining }} ⚠️</span>
+          {% else %}
+            <span style="color:var(--green);font-weight:700">{{ remaining }}</span>
+          {% endif %}
+        </td>
+        <td style="font-size:12px;color:var(--muted)">{{ p.notes }}</td>
+        <td>
+          <button class="btn btn-ghost btn-sm" onclick='editProduct({{ p|tojson }})'>✏️</button>
+          <button class="btn btn-danger btn-sm" onclick="delProduct({{ p.id }})">🗑️</button>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Add Modal -->
+<div id="addModal" class="modal-overlay">
+  <div class="modal-box" style="max-width:500px">
+    <div class="modal-title">➕ إضافة صنف جديد</div>
+    <div class="form-grid">
+      <div class="form-group"><label>الباركود *</label><input id="a_barcode" class="form-control" placeholder="000000"></div>
+      <div class="form-group"><label>اسم الصنف *</label><input id="a_name" class="form-control" placeholder="اسم الصنف"></div>
+      <div class="form-group">
+        <label>الفئة</label>
+        <select id="a_category" class="form-control">
+          {% for cat in categories %}<option>{{ cat }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label>الوحدة</label>
+        <select id="a_unit" class="form-control">
+          {% for u in units %}<option>{{ u }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="form-group"><label>سعر الشراء ($)</label><input id="a_buy" type="number" class="form-control" value="0" min="0" step="0.01"></div>
+      <div class="form-group"><label>مصاريف الوحدة ($)</label><input id="a_exp" type="number" class="form-control" value="0" min="0" step="0.01"></div>
+      <div class="form-group"><label>سعر البيع ($)</label><input id="a_sell" type="number" class="form-control" value="0" min="0" step="0.01"></div>
+      <div class="form-group"><label>الكمية المستلمة</label><input id="a_qty" type="number" class="form-control" value="0" min="0"></div>
+      <div class="form-group" style="grid-column:1/-1"><label>ملاحظة</label><input id="a_notes" class="form-control" placeholder="اختياري"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal('addModal')">إلغاء</button>
+      <button class="btn btn-accent" onclick="addProduct()">💾 حفظ</button>
+    </div>
+  </div>
+</div>
+
+<!-- Edit Modal -->
+<div id="editModal" class="modal-overlay">
+  <div class="modal-box" style="max-width:500px">
+    <div class="modal-title">✏️ تعديل صنف</div>
+    <input type="hidden" id="e_id">
+    <div class="form-grid">
+      <div class="form-group"><label>اسم الصنف *</label><input id="e_name" class="form-control"></div>
+      <div class="form-group">
+        <label>الفئة</label>
+        <select id="e_category" class="form-control">
+          {% for cat in categories %}<option>{{ cat }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label>الوحدة</label>
+        <select id="e_unit" class="form-control">
+          {% for u in units %}<option>{{ u }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="form-group"><label>سعر الشراء ($)</label><input id="e_buy" type="number" class="form-control" step="0.01"></div>
+      <div class="form-group"><label>مصاريف الوحدة ($)</label><input id="e_exp" type="number" class="form-control" step="0.01"></div>
+      <div class="form-group"><label>سعر البيع ($)</label><input id="e_sell" type="number" class="form-control" step="0.01"></div>
+      <div class="form-group"><label>الكمية المستلمة</label><input id="e_qty" type="number" class="form-control"></div>
+      <div class="form-group" style="grid-column:1/-1"><label>ملاحظة</label><input id="e_notes" class="form-control"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal('editModal')">إلغاء</button>
+      <button class="btn btn-accent" onclick="saveEdit()">💾 حفظ التعديل</button>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+{% block extra_js %}
+<script>
+function filterTable(){
+  const q = document.getElementById('searchBox').value.toLowerCase();
+  document.querySelectorAll('#prodTable tbody tr').forEach(tr=>{
+    tr.style.display = tr.textContent.toLowerCase().includes(q) ? '' : 'none';
+  });
+}
+
+function openModal(id){ document.getElementById(id).classList.add('open'); }
+function closeModal(id){ document.getElementById(id).classList.remove('open'); }
+
+async function addProduct(){
+  const d = {
+    barcode: document.getElementById('a_barcode').value.trim(),
+    name: document.getElementById('a_name').value.trim(),
+    category: document.getElementById('a_category').value,
+    unit: document.getElementById('a_unit').value,
+    buy_price: document.getElementById('a_buy').value,
+    expenses_share: document.getElementById('a_exp').value,
+    sell_price: document.getElementById('a_sell').value,
+    qty_received: document.getElementById('a_qty').value,
+    notes: document.getElementById('a_notes').value,
+  };
+  if(!d.barcode||!d.name){ toast('الباركود والاسم مطلوبان','warn'); return; }
+  const r = await api('/api/products','POST',d);
+  if(r.ok){ toast('✅ تمت الإضافة'); closeModal('addModal'); location.reload(); }
+  else toast('❌ '+(r.error||'خطأ'),'error');
+}
+
+function editProduct(p){
+  document.getElementById('e_id').value = p.id;
+  document.getElementById('e_name').value = p.name;
+  document.getElementById('e_category').value = p.category || 'عام';
+  document.getElementById('e_unit').value = p.unit;
+  document.getElementById('e_buy').value = p.buy_price;
+  document.getElementById('e_exp').value = p.expenses_share;
+  document.getElementById('e_sell').value = p.sell_price;
+  document.getElementById('e_qty').value = p.qty_received;
+  document.getElementById('e_notes').value = p.notes||'';
+  openModal('editModal');
+}
+
+async function saveEdit(){
+  const id = document.getElementById('e_id').value;
+  const d = {
+    name: document.getElementById('e_name').value.trim(),
+    category: document.getElementById('e_category').value,
+    unit: document.getElementById('e_unit').value,
+    buy_price: document.getElementById('e_buy').value,
+    expenses_share: document.getElementById('e_exp').value,
+    sell_price: document.getElementById('e_sell').value,
+    qty_received: document.getElementById('e_qty').value,
+    notes: document.getElementById('e_notes').value,
+  };
+  const r = await api('/api/products/'+id,'PUT',d);
+  if(r.ok){ toast('✅ تم التعديل'); closeModal('editModal'); location.reload(); }
+  else toast('❌ خطأ','error');
+}
+
+async function delProduct(id){
+  if(!confirm('حذف هذا الصنف؟')) return;
+  const r = await api('/api/products/'+id,'DELETE');
+  if(r.ok){ toast('🗑️ تم الحذف'); location.reload(); }
+  else toast('❌ خطأ','error');
+}
+</script>
+{% endblock %}

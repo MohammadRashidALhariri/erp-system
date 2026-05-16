@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+{% block title %}الإعدادات{% endblock %}
+{% block page_title %}⚙️ إعدادات النظام{% endblock %}
+{% block content %}
+<div class="card" style="max-width:600px">
+  <div class="card-header"><span class="card-title">بيانات المؤسسة والنظام</span></div>
+  <div class="card-body">
+    <div class="form-grid">
+      <div class="form-group">
+        <label>اسم المؤسسة / المعرض</label>
+        <input name="company_name" class="form-control" value="{{ cfg.company_name or '' }}">
+      </div>
+      <div class="form-group">
+        <label>العنوان</label>
+        <input name="company_address" class="form-control" value="{{ cfg.company_address or '' }}">
+      </div>
+      <div class="form-group">
+        <label>رقم الهاتف</label>
+        <input name="company_phone" class="form-control" value="{{ cfg.company_phone or '' }}">
+      </div>
+      <div class="form-group">
+        <label>حد تنبيه الكميات الناقصة (قطعة)</label>
+        <input name="low_stock_limit" type="number" class="form-control" value="{{ cfg.low_stock_limit or 5 }}">
+      </div>
+      <div class="form-group">
+        <label>أيام غياب التنبيه البرتقالي</label>
+        <input name="absent_days_warn" type="number" class="form-control" value="{{ cfg.absent_days_warn or 30 }}">
+      </div>
+      <div class="form-group">
+        <label>أيام غياب التنبيه الأحمر</label>
+        <input name="absent_days_crit" type="number" class="form-control" value="{{ cfg.absent_days_crit or 90 }}">
+      </div>
+      <div class="form-group">
+        <label>💱 رمز العملة الافتراضية للفواتير</label>
+        <select name="invoice_currency" class="form-control">
+          <option value="$" {% if cfg.invoice_currency=='$' %}selected{% endif %}>$ دولار</option>
+          <option value="د.أ" {% if cfg.invoice_currency=='د.أ' %}selected{% endif %}>د.أ دينار أردني</option>
+          <option value="ر.س" {% if cfg.invoice_currency=='ر.س' %}selected{% endif %}>ر.س ريال سعودي</option>
+          <option value="د.ع" {% if cfg.invoice_currency=='د.ع' %}selected{% endif %}>د.ع دينار عراقي</option>
+          <option value="ر.ق" {% if cfg.invoice_currency=='ر.ق' %}selected{% endif %}>ر.ق ريال قطري</option>
+          <option value="د.ك" {% if cfg.invoice_currency=='د.ك' %}selected{% endif %}>د.ك دينار كويتي</option>
+          <option value="د.إ" {% if cfg.invoice_currency=='د.إ' %}selected{% endif %}>د.إ درهم إماراتي</option>
+          <option value="ل.س" {% if cfg.invoice_currency=='ل.س' %}selected{% endif %}>ل.س ليرة سورية</option>
+          <option value="ل.ل" {% if cfg.invoice_currency=='ل.ل' %}selected{% endif %}>ل.ل ليرة لبنانية</option>
+        </select>
+      </div>
+    </div>
+    <button class="btn btn-accent" style="margin-top:18px;min-width:160px" onclick="saveSettings()">💾 حفظ الإعدادات</button>
+  </div>
+</div>
+
+<!-- قسم النسخ الاحتياطي -->
+<div class="card" style="max-width:600px;margin-top:24px">
+  <div class="card-header"><span class="card-title">💾 النسخ الاحتياطي التلقائي</span></div>
+  <div class="card-body">
+    <div class="form-grid">
+      <div class="form-group" style="grid-column:1/-1">
+        <label>📁 مسار حفظ النسخ الاحتياطية</label>
+        <input name="backup_path" class="form-control"
+               value="{{ cfg.backup_path or '' }}"
+               placeholder="مثال: C:\Users\اسمك\Google Drive\ERP_Backup">
+        <small style="color:var(--muted);font-size:12px;margin-top:4px;display:block">
+          أدخل المسار الكامل للمجلد — يمكن أن يكون على Google Drive أو USB أو أي مكان على الجهاز
+        </small>
+      </div>
+      <div class="form-group">
+        <label>⏱️ كل كم ساعة تأخذ نسخة تلقائية؟</label>
+        <select name="backup_interval_hours" class="form-control">
+          <option value="1"  {% if cfg.backup_interval_hours=='1'  %}selected{% endif %}>كل ساعة</option>
+          <option value="3"  {% if cfg.backup_interval_hours=='3'  %}selected{% endif %}>كل 3 ساعات</option>
+          <option value="6"  {% if cfg.backup_interval_hours=='6' or not cfg.backup_interval_hours %}selected{% endif %}>كل 6 ساعات (افتراضي)</option>
+          <option value="12" {% if cfg.backup_interval_hours=='12' %}selected{% endif %}>كل 12 ساعة</option>
+          <option value="24" {% if cfg.backup_interval_hours=='24' %}selected{% endif %}>مرة يومياً</option>
+          <option value="0"  {% if cfg.backup_interval_hours=='0'  %}selected{% endif %}>إيقاف التلقائي</option>
+        </select>
+      </div>
+    </div>
+    <div style="margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center">
+      <button class="btn btn-accent" onclick="saveSettings()">💾 حفظ</button>
+      <button class="btn btn-ghost" onclick="manualBackup()">📦 نسخ الآن يدوياً</button>
+      <button class="btn btn-ghost" onclick="showBackups()">📋 آخر النسخ</button>
+    </div>
+    <div id="backupResult" style="margin-top:14px;font-size:13px;display:none"></div>
+    <div id="backupList" style="margin-top:14px;display:none">
+      <div style="font-weight:600;margin-bottom:8px;font-size:13px">آخر 10 نسخ احتياطية:</div>
+      <div id="backupFiles"></div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+async function saveSettings(){
+  const form = new FormData();
+  document.querySelectorAll('[name]').forEach(el=>form.append(el.name, el.value));
+  const res = await fetch('/settings',{method:'POST',body:form});
+  const d = await res.json();
+  if(d.ok) toast('✅ تم حفظ الإعدادات');
+  else toast('❌ خطأ في الحفظ','error');
+}
+
+async function manualBackup(){
+  const btn = event.target;
+  btn.disabled = true; btn.textContent = '⏳ جاري النسخ...';
+  const r = await fetch('/api/backup', {method:'POST'});
+  const d = await r.json();
+  const el = document.getElementById('backupResult');
+  el.style.display = 'block';
+  if(d.ok){
+    el.style.color = 'var(--green)';
+    el.innerHTML = '✅ تم حفظ النسخة في:<br><code style="font-size:11px;word-break:break-all">' + esc(d.path) + '</code>';
+    toast('✅ تم النسخ الاحتياطي');
+  } else {
+    el.style.color = 'var(--red)';
+    el.textContent = '❌ ' + (d.error || 'تأكد من صحة المسار');
+    toast('❌ فشل النسخ — تأكد من المسار','error');
+  }
+  btn.disabled = false; btn.textContent = '📦 نسخ الآن يدوياً';
+}
+
+async function showBackups(){
+  const r = await fetch('/api/backup/list');
+  const d = await r.json();
+  const list = document.getElementById('backupList');
+  const files = document.getElementById('backupFiles');
+  list.style.display = 'block';
+  if(!d.files || d.files.length === 0){
+    files.innerHTML = '<span style="color:var(--muted);font-size:13px">لا توجد نسخ بعد — انقر "نسخ الآن" أو انتظر النسخ التلقائي</span>';
+    return;
+  }
+  files.innerHTML = d.files.map(f =>
+    `<div style="font-size:12px;padding:5px 8px;background:var(--bg2);border-radius:6px;margin-bottom:4px;font-family:monospace">${f}</div>`
+  ).join('');
+}
+</script>
+{% endblock %}

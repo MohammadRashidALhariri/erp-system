@@ -1,0 +1,154 @@
+{% extends "base.html" %}
+{% block title %}إدارة المستخدمين{% endblock %}
+{% block page_title %}👥 إدارة المستخدمين{% endblock %}
+{% block extra_css %}
+<style>
+.role-badge{padding:3px 10px;border-radius:12px;font-size:12px;font-weight:700}
+.role-مدير{background:#fef3c7;color:#92400e}
+.role-موظف{background:#e0f2fe;color:#075985}
+.status-on{color:#166534;font-weight:700}
+.status-off{color:#991b1b;font-weight:700}
+</style>
+{% endblock %}
+{% block topbar_actions %}
+<button class="btn btn-accent btn-sm" onclick="openModal('addModal')">➕ مستخدم جديد</button>
+{% endblock %}
+{% block content %}
+
+<div class="card" style="margin-bottom:16px">
+  <div class="card-body" style="display:flex;align-items:center;gap:12px;background:#fff8ed;border-radius:10px;padding:14px">
+    <span style="font-size:28px">🔐</span>
+    <div>
+      <div style="font-weight:700;color:#0f1f3d">صلاحيات النظام</div>
+      <div style="font-size:13px;color:#6b7899">
+        <strong>مدير:</strong> كامل الصلاحيات (إضافة/تعديل/حذف + إدارة المستخدمين + سجل العمليات) &nbsp;|&nbsp;
+        <strong>موظف:</strong> إضافة وتعديل فقط — لا يمكنه الحذف أو تغيير الإعدادات
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header"><span class="card-title">المستخدمون</span></div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr>
+        <th>اسم المستخدم</th><th>الدور</th><th>الحالة</th><th>تاريخ الإنشاء</th><th></th>
+      </tr></thead>
+      <tbody>
+      {% for u in users %}
+      <tr>
+        <td style="font-weight:700">
+          {{ u.username }}
+          {% if u.username == session.get('user', '') %}<span style="font-size:11px;color:var(--muted)"> (أنت)</span>{% endif %}
+        </td>
+        <td><span class="role-badge role-{{ u.role }}">{{ u.role }}</span></td>
+        <td>
+          {% if u.active %}<span class="status-on">✅ مفعّل</span>
+          {% else %}<span class="status-off">🔴 معطّل</span>{% endif %}
+        </td>
+        <td style="font-size:13px;color:var(--muted)">{{ u.created_at[:10] }}</td>
+        <td style="display:flex;gap:6px;flex-wrap:wrap">
+          <button class="btn btn-ghost btn-sm" onclick="openChangePw({{ u.id }}, '{{ u.username }}')">🔑 كلمة المرور</button>
+          {% if u.username != 'admin' %}
+          <button class="btn btn-sm {% if u.active %}btn-ghost{% else %}btn-success{% endif %}"
+                  onclick="toggleUser({{ u.id }})">
+            {% if u.active %}🔴 تعطيل{% else %}✅ تفعيل{% endif %}
+          </button>
+          <button class="btn btn-danger btn-sm" onclick="delUser({{ u.id }}, '{{ u.username }}')">🗑️</button>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Add User Modal -->
+<div id="addModal" class="modal-overlay">
+  <div class="modal-box" style="max-width:420px">
+    <div class="modal-title">➕ إضافة مستخدم جديد</div>
+    <div class="form-group"><label>اسم المستخدم</label><input id="a_user" class="form-control" placeholder="مثال: ahmed"></div>
+    <div class="form-group">
+      <label>الدور</label>
+      <select id="a_role" class="form-control">
+        <option value="موظف">موظف — إضافة وتعديل فقط</option>
+        <option value="مدير">مدير — صلاحيات كاملة</option>
+      </select>
+    </div>
+    <div class="form-group"><label>كلمة المرور (6 أحرف على الأقل)</label><input id="a_pw" type="password" class="form-control" placeholder="••••••••"></div>
+    <div class="form-group"><label>تأكيد كلمة المرور</label><input id="a_pw2" type="password" class="form-control" placeholder="••••••••"></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal('addModal')">إلغاء</button>
+      <button class="btn btn-accent" onclick="addUser()">💾 إضافة</button>
+    </div>
+  </div>
+</div>
+
+<!-- Change Password Modal -->
+<div id="pwModal" class="modal-overlay">
+  <div class="modal-box" style="max-width:400px">
+    <div class="modal-title">🔑 تغيير كلمة مرور: <span id="pw_username" style="color:var(--accent)"></span></div>
+    <input type="hidden" id="pw_uid">
+    <div class="form-group"><label>كلمة المرور الجديدة</label><input id="pw_new" type="password" class="form-control" placeholder="6 أحرف على الأقل"></div>
+    <div class="form-group"><label>تأكيد كلمة المرور</label><input id="pw_new2" type="password" class="form-control"></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal('pwModal')">إلغاء</button>
+      <button class="btn btn-accent" onclick="changePw()">💾 حفظ</button>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+{% block extra_js %}
+<script>
+function openModal(id){ document.getElementById(id).classList.add('open'); }
+function closeModal(id){ document.getElementById(id).classList.remove('open'); }
+
+async function addUser(){
+  const user = document.getElementById('a_user').value.trim();
+  const pw   = document.getElementById('a_pw').value;
+  const pw2  = document.getElementById('a_pw2').value;
+  const role = document.getElementById('a_role').value;
+  if(!user){ toast('اسم المستخدم مطلوب','warn'); return; }
+  if(pw.length < 6){ toast('كلمة المرور يجب أن تكون 6 أحرف على الأقل','warn'); return; }
+  if(pw !== pw2){ toast('كلمتا المرور غير متطابقتين','warn'); return; }
+  const r = await api('/api/users','POST',{username:user, password:pw, role});
+  if(r.ok){ toast('✅ تم إضافة المستخدم'); closeModal('addModal'); location.reload(); }
+  else toast('❌ '+(r.error||'خطأ'),'error');
+}
+
+function openChangePw(uid, username){
+  document.getElementById('pw_uid').value = uid;
+  document.getElementById('pw_username').textContent = username;
+  document.getElementById('pw_new').value = '';
+  document.getElementById('pw_new2').value = '';
+  openModal('pwModal');
+}
+
+async function changePw(){
+  const uid = document.getElementById('pw_uid').value;
+  const pw  = document.getElementById('pw_new').value;
+  const pw2 = document.getElementById('pw_new2').value;
+  if(pw.length < 6){ toast('كلمة المرور يجب أن تكون 6 أحرف على الأقل','warn'); return; }
+  if(pw !== pw2){ toast('كلمتا المرور غير متطابقتين','warn'); return; }
+  const r = await api('/api/users/'+uid+'/password','PUT',{password:pw});
+  if(r.ok){ toast('✅ تم تغيير كلمة المرور'); closeModal('pwModal'); }
+  else toast('❌ '+(r.error||'خطأ'),'error');
+}
+
+async function toggleUser(uid){
+  const r = await api('/api/users/'+uid+'/toggle','PUT',{});
+  if(r.ok){ location.reload(); }
+  else toast('❌ '+(r.error||'خطأ'),'error');
+}
+
+async function delUser(uid, username){
+  if(!confirm(`حذف المستخدم "${username}" نهائياً؟`)) return;
+  const r = await api('/api/users/'+uid,'DELETE');
+  if(r.ok){ toast('🗑️ تم الحذف'); location.reload(); }
+  else toast('❌ '+(r.error||'خطأ'),'error');
+}
+</script>
+{% endblock %}

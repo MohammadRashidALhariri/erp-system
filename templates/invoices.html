@@ -1,0 +1,181 @@
+{% extends "base.html" %}
+{% block title %}سجل الفواتير{% endblock %}
+{% block page_title %}🧾 سجل الفواتير{% endblock %}
+{% block extra_css %}
+<style>
+.status-badge{padding:3px 10px;border-radius:12px;font-size:12px;font-weight:700}
+.status-مكتملة{background:#dcfce7;color:#166534}
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:1000;align-items:center;justify-content:center}
+.modal-overlay.open{display:flex}
+.modal-box{background:#fff;border-radius:18px;padding:28px;max-width:640px;width:95%;max-height:90vh;overflow-y:auto;direction:rtl}
+.modal-title{font-size:20px;font-weight:900;color:var(--navy);margin-bottom:18px}
+.ret-row{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--border)}
+.ret-row:last-child{border-bottom:none}
+.ret-row .item-name{flex:1;font-weight:600}
+.ret-row .item-info{font-size:12px;color:var(--muted)}
+.ret-qty{width:70px;text-align:center;padding:6px;border:1.5px solid var(--border);border-radius:8px;font-family:var(--font);font-weight:700}
+</style>
+{% endblock %}
+{% block topbar_actions %}
+<a href="/returns" class="btn btn-ghost btn-sm">↩️ سجل المرتجعات</a>
+<a href="/invoice" class="btn btn-accent btn-sm">➕ فاتورة جديدة</a>
+{% endblock %}
+{% block content %}
+
+<!-- Return Modal -->
+<div class="modal-overlay" id="returnModal">
+  <div class="modal-box">
+    <div class="modal-title">↩️ إرجاع جزئي للفاتورة</div>
+    <div id="returnInvInfo" style="margin-bottom:14px;font-size:14px;color:var(--muted)"></div>
+    <div class="form-group" style="margin-bottom:14px">
+      <label>سبب الإرجاع</label>
+      <select id="returnReason" class="form-control">
+        <option>بضاعة معيبة</option>
+        <option>خطأ في الطلب</option>
+        <option>تلف أثناء التوصيل</option>
+        <option>تغيير رأي العميل</option>
+        <option>منتج غير مطابق للوصف</option>
+        <option>أخرى</option>
+      </select>
+    </div>
+    <div style="font-weight:700;margin-bottom:10px;font-size:14px">اختر الأصناف والكميات المرجعة:</div>
+    <div id="returnItemsList"></div>
+    <div id="returnTotal" style="margin-top:14px;font-size:18px;font-weight:900;color:var(--red);text-align:left"></div>
+    <div class="modal-actions" style="margin-top:18px;display:flex;gap:10px;justify-content:flex-end">
+      <button class="btn btn-ghost" onclick="closeReturn()">إلغاء</button>
+      <button class="btn btn-danger" style="min-width:150px" onclick="confirmReturn()">↩️ تأكيد الإرجاع</button>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <span class="card-title">جميع الفواتير</span>
+    <input id="searchBox" class="form-control" placeholder="🔍 بحث..." style="width:220px;padding:7px 12px" oninput="filterTable()">
+  </div>
+  <div class="table-wrap">
+    <table id="invTable">
+      <thead><tr>
+        <th>رقم الفاتورة</th><th>العميل</th><th>التاريخ</th>
+        <th>المجموع</th><th>الخصم</th><th>الإجمالي</th><th>الحالة</th><th></th>
+      </tr></thead>
+      <tbody>
+      {% for inv in invoices %}
+      <tr>
+        <td style="font-weight:700;color:var(--accent)">{{ inv.invoice_number }}</td>
+        <td>{{ inv.customer_name or '—' }}</td>
+        <td>{{ inv.date }}</td>
+        <td>${{ "%.2f"|format(inv.subtotal) }}</td>
+        <td style="color:var(--orange)">{% if inv.discount_amount > 0 %}-${{ "%.2f"|format(inv.discount_amount) }}{% else %}—{% endif %}</td>
+        <td style="font-weight:700;color:var(--green)">${{ "%.2f"|format(inv.total) }}</td>
+        <td><span class="status-badge status-{{ inv.status or 'مكتملة' }}">{{ inv.status or 'مكتملة' }}</span></td>
+        <td style="display:flex;gap:6px">
+          <a href="/invoice/print/{{ inv.id }}" target="_blank" class="btn btn-ghost btn-sm">🖨️</a>
+          <button class="btn btn-sm" style="background:#fff3cd;color:#856404;border:1.5px solid #ffc107"
+                  onclick="openReturn({{ inv.id }}, '{{ inv.invoice_number }}')">↩️ إرجاع</button>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+function filterTable(){
+  const q = document.getElementById('searchBox').value.toLowerCase();
+  document.querySelectorAll('#invTable tbody tr').forEach(tr=>{
+    tr.style.display = tr.textContent.toLowerCase().includes(q) ? '' : 'none';
+  });
+}
+
+let currentReturnData = null;
+
+async function openReturn(invId, invNum){
+  const res = await fetch('/api/invoice/'+invId+'/items');
+  const data = await res.json();
+  if(!data.ok){ toast('❌ خطأ في تحميل الفاتورة','error'); return; }
+  currentReturnData = data;
+  const cur = esc(data.invoice.currency || 'د.أ');
+
+  document.getElementById('returnInvInfo').innerHTML =
+    `فاتورة: <strong>${esc(invNum)}</strong> — العميل: <strong>${esc(data.invoice.customer_name||'نقدي')}</strong> — الإجمالي: <strong>${cur}${data.invoice.total.toFixed(2)}</strong>`;
+
+  const returnable = data.items.filter(it => it.qty_returnable > 0);
+  if(!returnable.length){
+    toast('⚠️ كل أصناف هذه الفاتورة تم إرجاعها مسبقاً','warn');
+    return;
+  }
+
+  let html = '';
+  returnable.forEach((it, i) => {
+    html += `<div class="ret-row">
+      <div>
+        <div class="item-name">${esc(it.product_name)}</div>
+        <div class="item-info">الباركود: ${esc(it.barcode)} | الكمية الأصلية: ${it.qty} | مرجع سابقاً: ${it.qty_returned_so_far} | متاح للإرجاع: ${it.qty_returnable}</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px">
+        <span style="font-size:12px;color:var(--muted)">كمية الإرجاع:</span>
+        <input type="number" class="ret-qty" id="ret_qty_${i}" min="0" max="${it.qty_returnable}" value="0"
+               data-idx="${i}" oninput="calcReturnTotal()">
+      </div>
+    </div>`;
+  });
+  document.getElementById('returnItemsList').innerHTML = html;
+  calcReturnTotal();
+  document.getElementById('returnModal').classList.add('open');
+}
+
+function calcReturnTotal(){
+  if(!currentReturnData) return;
+  const cur = currentReturnData.invoice.currency || '$';
+  const returnable = currentReturnData.items.filter(it => it.qty_returnable > 0);
+  let total = 0;
+  returnable.forEach((it, i) => {
+    const qty = parseInt(document.getElementById('ret_qty_'+i)?.value)||0;
+    total += qty * it.unit_price;
+  });
+  document.getElementById('returnTotal').textContent = total > 0 ? `إجمالي المسترجع: ${cur}${total.toFixed(2)}` : '';
+}
+
+function closeReturn(){
+  document.getElementById('returnModal').classList.remove('open');
+  currentReturnData = null;
+}
+
+async function confirmReturn(){
+  if(!currentReturnData) return;
+  const returnable = currentReturnData.items.filter(it => it.qty_returnable > 0);
+  const items = [];
+  returnable.forEach((it, i) => {
+    const qty = parseInt(document.getElementById('ret_qty_'+i)?.value)||0;
+    if(qty > 0){
+      items.push({
+        invoice_item_id: it.id,
+        barcode: it.barcode,
+        product_name: it.product_name,
+        qty_returned: qty,
+        unit_price: it.unit_price
+      });
+    }
+  });
+  if(!items.length){ toast('اختر كمية إرجاع لصنف واحد على الأقل','warn'); return; }
+
+  const payload = {
+    invoice_id: currentReturnData.invoice.id,
+    reason: document.getElementById('returnReason').value,
+    items
+  };
+  const res = await api('/api/return','POST',payload);
+  closeReturn();
+  if(res.ok){
+    toast(`✅ تم الإرجاع ${res.return_number} — المبلغ المسترجع: ${res.total_returned.toFixed(2)}`);
+    window.open('/return/print/'+res.return_id,'_blank');
+    setTimeout(()=>location.reload(), 1000);
+  } else {
+    toast('❌ خطأ: '+(res.error||'فشل الإرجاع'),'error');
+  }
+}
+</script>
+{% endblock %}

@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}المرتجعات{% endblock %}
+{% block page_title %}↩️ سجل المرتجعات{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="card-header">
+    <span class="card-title">جميع المرتجعات</span>
+    <a href="/invoices" class="btn btn-ghost btn-sm">🧾 فواتير المبيعات</a>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr>
+        <th>رقم الإرجاع</th><th>فاتورة أصلية</th><th>العميل</th>
+        <th>التاريخ</th><th>السبب</th><th>المبلغ المسترجع</th><th></th>
+      </tr></thead>
+      <tbody>
+      {% for r in returns %}
+      <tr>
+        <td style="font-weight:700;color:var(--accent)">{{ r.return_number }}</td>
+        <td><a href="/invoice/print/{{ r.invoice_id }}" target="_blank" style="color:var(--navy);font-weight:600">{{ r.invoice_number }}</a></td>
+        <td>{{ r.customer_name or '—' }}</td>
+        <td>{{ r.date }}</td>
+        <td style="color:var(--muted);font-size:13px">{{ r.reason or '—' }}</td>
+        <td style="font-weight:700;color:var(--red)">{{ r.currency }}{{ "%.2f"|format(r.total_returned) }}</td>
+        <td><a href="/return/print/{{ r.id }}" target="_blank" class="btn btn-ghost btn-sm">🖨️ طباعة</a></td>
+      </tr>
+      {% else %}
+      <tr><td colspan="7" style="text-align:center;padding:32px;color:var(--muted)">لا توجد مرتجعات حتى الآن</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
